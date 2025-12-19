@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HCI LAB // SYSTEM ACCESS</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+
+        :root {
+            --neon-green: #0f0;
+            --dark-green: #003300;
+            --neon-red: #ff3333;
+            --dark-red: #550000;
+            --bg-color: #050505;
+            --scan-line: rgba(0, 255, 0, 0.1);
+        }
+
+        body {
+            font-family: 'Share Tech Mono', monospace;
+            background-color: var(--bg-color);
+            color: var(--neon-green);
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* CRT Screen Effect */
+        body::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(
+                to bottom,
+                rgba(18, 16, 16, 0) 50%,
+                rgba(0, 0, 0, 0.25) 50%
+            );
+            background-size: 100% 4px;
+            z-index: 999;
+            pointer-events: none;
+        }
+
+        /* Screen Wrapper */
+        .screen {
+            display: none;
+            width: 100%;
+            height: 100%;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: absolute;
+            top: 0;
+            left: 0;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* Glitch Title */
+        h1 {
+            font-size: 4rem;
+            text-transform: uppercase;
+            text-shadow: 2px 2px var(--neon-red), -2px -2px var(--dark-green);
+            letter-spacing: 5px;
+            margin-bottom: 40px;
+            position: relative;
+        }
+
+        h1::after {
+            content: "_";
+            animation: blink 1s infinite;
+        }
+
+        /* Buttons */
+        .btn {
+            background: transparent;
+            color: var(--neon-green);
+            border: 2px solid var(--neon-green);
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            font-family: 'Share Tech Mono', monospace;
+            cursor: pointer;
+            margin: 15px;
+            text-transform: uppercase;
+            transition: 0.2s;
+            box-shadow: 0 0 10px var(--dark-green);
+            position: relative;
+            overflow: hidden;
+            min-width: 300px;
+        }
+
+        .btn:hover {
+            background: var(--neon-green);
+            color: black;
+            box-shadow: 0 0 20px var(--neon-green);
+        }
+
+        .btn-red {
+            color: var(--neon-red);
+            border-color: var(--neon-red);
+            box-shadow: 0 0 10px var(--dark-red);
+        }
+
+        .btn-red:hover {
+            background: var(--neon-red);
+            color: black;
+            box-shadow: 0 0 20px var(--neon-red);
+        }
+
+        .back-btn {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 1rem;
+            padding: 10px 20px;
+            min-width: auto;
+            z-index: 1000;
+        }
+
+        /* --- WHEEL STYLES --- */
+        .wheel-container {
+            position: relative;
+            width: 450px;
+            height: 450px;
+            border: 4px solid var(--dark-red);
+            border-radius: 50%;
+            box-shadow: 0 0 30px var(--dark-red);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+        }
+
+        .arrow {
+            position: absolute;
+            top: 50%;
+            right: -25px;
+            transform: translateY(-50%);
+            width: 0;
+            height: 0;
+            border-top: 15px solid transparent;
+            border-bottom: 15px solid transparent;
+            border-right: 30px solid var(--neon-green);
+            filter: drop-shadow(0 0 5px var(--neon-green));
+            z-index: 10;
+        }
+
+        #wheel-result {
+            margin-top: 30px;
+            font-size: 2rem;
+            height: 50px;
+            color: var(--neon-green);
+            text-shadow: 0 0 10px var(--neon-green);
+        }
+
+        /* --- CHARADES STYLES --- */
+        .timer-display {
+            font-size: 8rem;
+            color: var(--neon-red);
+            text-shadow: 0 0 20px var(--neon-red);
+            margin-bottom: 20px;
+        }
+
+        .progress-container {
+            width: 80%;
+            max-width: 800px;
+            height: 30px;
+            border: 2px solid var(--neon-green);
+            margin-bottom: 40px;
+            position: relative;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background-color: var(--neon-green);
+            width: 100%;
+            transition: width 1s linear;
+            box-shadow: 0 0 15px var(--neon-green);
+        }
+
+        .word-display {
+            font-size: 4rem; /* Slightly smaller to fit long descriptions */
+            text-align: center;
+            color: #fff;
+            text-shadow: 0 0 10px #fff;
+            min-height: 150px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            border-top: 1px solid var(--dark-green);
+            border-bottom: 1px solid var(--dark-green);
+            width: 100%;
+            background: rgba(0, 20, 0, 0.5);
+            line-height: 1.2;
+        }
+        
+        #passBtn {
+            font-size: 2rem;
+            padding: 20px 50px;
+            margin-top: 20px;
+        }
+
+        /* Animations */
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- SCREEN 1: MENU -->
+    <div id="menu-screen" class="screen active">
+        <h1>HCI LAB<br><span style="font-size: 1.5rem; color: #666;">// SYSTEM ENTRY //</span></h1>
+        <button class="btn btn-red" onclick="showScreen('wheel-screen')">> EXECUTE: GIFT_ROULETTE</button>
+        <button class="btn" onclick="startCharadesPre()">> EXECUTE: CHARADES_PROTOCOL</button>
+    </div>
+
+    <!-- SCREEN 2: GIFT WHEEL -->
+    <div id="wheel-screen" class="screen">
+        <button class="btn back-btn" onclick="showScreen('menu-screen')">< RETURN</button>
+        <h2 style="color: var(--neon-red); text-shadow: 0 0 10px var(--neon-red);">[ PROTOCOL: CHRISTMAS_HACK ]</h2>
+        
+        <div class="wheel-container">
+            <canvas id="wheel" width="500" height="500"></canvas>
+            <div class="arrow"></div>
+        </div>
+
+        <div id="wheel-result">> WAITING FOR INPUT...</div>
+        <button id="spinBtn" class="btn btn-red" style="margin-top: 20px;">INITIATE SPIN</button>
+    </div>
+
+    <!-- SCREEN 3: CHARADES -->
+    <div id="charades-screen" class="screen">
+        <button class="btn back-btn" onclick="resetCharades()">< ABORT</button>
+        
+        <div class="timer-display" id="timer">03:00</div>
+        
+        <div class="progress-container">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+
+        <div class="word-display" id="wordBox">
+            > SYSTEM READY
+        </div>
+
+        <!-- NEW PASS BUTTON -->
+        <button id="passBtn" class="btn btn-red" style="display:none;" onclick="passWord()">>> SKIP_DATA (PASS)</button>
+
+        <button id="startCharadesBtn" class="btn" onclick="startCharadesGame()">> START TIMER</button>
+    </div>
+
+    <script>
+        // --- NAVIGATION LOGIC ---
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        // --- WHEEL LOGIC (Hacker Christmas Edition) ---
+        const canvas = document.getElementById('wheel');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spinBtn');
+        const resultDiv = document.getElementById('wheel-result');
+
+        // Hacker Style Options (Red/Green/Code)
+        const wheelOptions = [
+            { shortText: "<< LEFT", fullText: "全體向左傳", icon: "↺", color: "#550000", textColor: "#00ff00" }, // Dark Red bg, Green text
+            { shortText: "RIGHT >>", fullText: "全體向右傳", icon: "↻", color: "#003300", textColor: "#ff3333" }, // Dark Green bg, Red text
+            { shortText: "CHOSEN", fullText: "天選之人 (指定交換)", icon: "★", color: "#880000", textColor: "#fff" },
+            { shortText: "VS", fullText: "命運對決 (猜拳)", icon: "⚔", color: "#004400", textColor: "#ff0000" },
+            { shortText: "FREEZE", fullText: "守護神 (本回 Freeze)", icon: "||", color: "#aa0000", textColor: "#00ff00" },
+            { shortText: "SWAP >", fullText: "跟右邊換", icon: "→", color: "#005500", textColor: "#ff5555" },
+            { shortText: "< SWAP", fullText: "跟左邊換", icon: "←", color: "#660000", textColor: "#55ff55" },
+            { shortText: "[LOCK]", fullText: "鎖定禮物 (退出交換)", icon: "🔒", color: "#000000", textColor: "#ffff00" } // Black bg, Yellow text
+        ];
+
+        let startAngle = 0;
+        const arc = Math.PI * 2 / wheelOptions.length;
+        let spinTimeout = null;
+        let spinAngleStart = 10;
+        let spinTime = 0;
+        let spinTimeTotal = 0;
+        let isSpinning = false;
+
+        function drawWheel() {
+            ctx.clearRect(0, 0, 500, 500);
+            ctx.lineWidth = 2;
+            ctx.font = 'bold 24px "Share Tech Mono", monospace';
+
+            for(let i = 0; i < wheelOptions.length; i++) {
+                const angle = startAngle + i * arc;
+                
+                // Segment
+                ctx.fillStyle = wheelOptions[i].color;
+                ctx.strokeStyle = "#00ff00"; // Neon Green Borders
+                ctx.beginPath();
+                ctx.moveTo(250, 250);
+                ctx.arc(250, 250, 250, angle, angle + arc, false);
+                ctx.lineTo(250, 250);
+                ctx.fill();
+                ctx.stroke();
+
+                // Text
+                ctx.save();
+                ctx.fillStyle = wheelOptions[i].textColor;
+                ctx.translate(250 + Math.cos(angle + arc / 2) * 160, 
+                              250 + Math.sin(angle + arc / 2) * 160);
+                ctx.rotate(angle + arc / 2);
+                
+                const text = wheelOptions[i].shortText;
+                ctx.fillText(wheelOptions[i].icon, -ctx.measureText(wheelOptions[i].icon).width / 2, -15);
+                ctx.font = 'bold 20px "Share Tech Mono", monospace';
+                ctx.fillText(text, -ctx.measureText(text).width / 2, 20);
+                
+                ctx.restore();
+            }
+        }
+
+        function rotateWheel() {
+            spinTime += 30;
+            if(spinTime >= spinTimeTotal) {
+                stopRotateWheel();
+                return;
+            }
+            const spinAngle = spinAngleStart - easeOut(spinTime, 0, spinAngleStart, spinTimeTotal);
+            startAngle += (spinAngle * Math.PI / 180);
+            drawWheel();
+            spinTimeout = requestAnimationFrame(rotateWheel);
+        }
+
+        function stopRotateWheel() {
+            clearTimeout(spinTimeout);
+            isSpinning = false;
+            spinBtn.disabled = false;
+            spinBtn.innerHTML = "RE-INITIALIZE";
+            
+            const degrees = startAngle % (2 * Math.PI);
+            let relativeAngle = (2 * Math.PI - degrees) % (2 * Math.PI);
+            const index = Math.floor(relativeAngle / arc);
+            
+            const result = wheelOptions[index];
+            resultDiv.innerHTML = `> RESULT: <span style="color:${result.textColor}">${result.fullText}</span>`;
+            
+            // Hacker flash effect
+            resultDiv.style.textShadow = "0 0 20px #fff";
+            setTimeout(() => { resultDiv.style.textShadow = "0 0 10px var(--neon-green)"; }, 200);
+        }
+
+        function easeOut(t, b, c, d) {
+            t /= d;
+            t--;
+            return c * (t*t*t + 1) + b;
+        }
+
+        spinBtn.addEventListener('click', () => {
+            if(isSpinning) return;
+            isSpinning = true;
+            spinBtn.disabled = true;
+            spinBtn.innerHTML = "PROCESSING...";
+            resultDiv.innerHTML = "> COMPUTING PROBABILITIES...";
+            spinAngleStart = Math.random() * 10 + 10;
+            spinTime = 0;
+            spinTimeTotal = Math.random() * 3000 + 4000;
+            rotateWheel();
+        });
+
+        // --- CHARADES LOGIC ---
+        // 完整的題目庫 (已擴充至 141 題)
+        const fullWordList = [
+            // 原有題目
+            "熬夜", "賴床", "自拍", "芭蕾舞", "吹泡泡", "彈吉他", 
+            "機器人", "跳繩", "珍珠奶茶", "邱比特", "減肥", "電神", 
+            "冰雪奇緣", "動物方城市", "惡夢", "殭屍", "論文", "失戀", 
+            "跳水", "海綿寶寶", "看電影",
+
+            // 1. 生活雖小/尷尬篇
+            "踩到樂高", "便秘", "喝熱湯燙到舌頭", "洗澡沒熱水", 
+            "打不到蚊子", "搭捷運跌倒", "做快篩 (捅鼻子)", 
+            "偷偷放屁被發現", "拔牙齒",
+
+            // 2. 動物模仿篇
+            "樹懶 (動作極慢)", "暴龍 (小短手)", "袋鼠", "企鵝", 
+            "長頸鹿", "蚯蚓", "猩猩", "孔雀開屏", "河豚", "啄木鳥",
+            "大象", "老虎", "獅子", "鯊魚", "無尾熊", "食人魚",
+            "鴨子", "螃蟹",
+
+            // 3. 成語俗諺篇
+            "對牛彈琴", "雞同鴨講", "畫蛇添足", "掩耳盜鈴", "手忙腳亂", 
+            "一石二鳥", "井底之蛙", "盲人摸象", "東張西望", "含情脈脈",
+            "喜怒哀樂", "雞飛狗跳", "七上八下", "打草驚蛇", "目瞪口呆",
+            "心心相印", "船到橋頭自然直", "一失足成千古恨",
+            "如魚得水", "草木皆兵", "狐假虎威", "破釜沉舟", "亡羊補牢", 
+            "精衛填海", "名副其實",
+
+            // 4. 角色與職業篇
+            "蜘蛛人", "瑪利歐", "貞子", "相撲選手", "指揮家", 
+            "交通警察", "算命師", "太空人", "外科醫生",
+            "超人", "白雪公主", "蠟筆小新", "皮卡丘", "孫悟空", 
+            "鋼鐵人", "三隻小豬", "聖誕老公公", "大野狼",
+            "正妹", "總裁", "工程師", "博士", "留學生", "武林高手", 
+            "天使", "惡魔", "小偷",
+
+            // 5. 日常動作篇
+            "上廁所", "搭公車", "刷牙", "化妝", "夾娃娃", 
+            "打電話", "煮飯", "剪指甲", "刮鬍子", "倒垃圾", 
+            "泡溫泉", "按摩", "告白", "出國", "相親",
+
+            // 6. 運動與活動篇
+            "拔河", "射箭", "保齡球", "衝浪", "騎馬打仗", 
+            "搭捷運", "國標舞", "馬拉松", "演唱會",
+
+            // 7. 物品與科技篇
+            "衛生紙", "飛機", "電風扇", "水龍頭", "電腦", 
+            "手機", "雲端", "比特幣", "抖音", "人工呼吸",
+            "無人機", "學生證", "玫瑰花", "沙拉",
+
+            // 8. HCI Lab / 研究生日常
+            "機械鍵盤", "實驗失敗", "延畢", "沒存檔", 
+            "泡麵", "指導教授", "修電腦",
+            "台積電", "輝達 (NVIDIA)", "高薪", 
+
+            // 9. 有趣/抽象詞彙 (New)
+            "八塊腹肌"
+        ];
+
+        // 移除重複項目 (確保殭屍或自拍這類不會重複出現)
+        const uniqueWordList = [...new Set(fullWordList)];
+
+        // 用來追蹤本局剩餘可用的詞彙
+        let availableWords = [];
+        
+        let charadesTimer = null;
+        let totalTime = 180; // 3 minutes in seconds
+        let timeLeft = 180;
+
+        function startCharadesPre() {
+            showScreen('charades-screen');
+            document.getElementById('wordBox').innerHTML = "> PRESS START";
+            document.getElementById('timer').innerText = "03:00";
+            document.getElementById('progressBar').style.width = "100%";
+            document.getElementById('startCharadesBtn').style.display = "block";
+            document.getElementById('passBtn').style.display = "none"; 
+            document.getElementById('startCharadesBtn').innerText = "> START TIMER";
+            document.getElementById('startCharadesBtn').onclick = startCharadesGame;
+        }
+
+        function startCharadesGame() {
+            // 新遊戲開始，重新填充可用詞彙庫
+            availableWords = [...uniqueWordList];
+            
+            pickNewWord();
+            
+            document.getElementById('startCharadesBtn').style.display = "none";
+            document.getElementById('passBtn').style.display = "block"; 
+            
+            timeLeft = totalTime;
+            updateTimerDisplay();
+            
+            if(charadesTimer) clearInterval(charadesTimer);
+            
+            charadesTimer = setInterval(() => {
+                timeLeft--;
+                updateTimerDisplay();
+                
+                if(timeLeft <= 0) {
+                    endCharades();
+                }
+            }, 1000);
+        }
+
+        function passWord() {
+            pickNewWord();
+        }
+
+        function pickNewWord() {
+            // 如果詞庫空了，重新補滿 (雖然3分鐘內很難用完這麼多)
+            if (availableWords.length === 0) {
+                availableWords = [...uniqueWordList];
+            }
+
+            // 從剩餘詞彙中隨機選一個
+            const randomIndex = Math.floor(Math.random() * availableWords.length);
+            const newWord = availableWords[randomIndex];
+
+            // 顯示題目
+            document.getElementById('wordBox').innerHTML = newWord;
+
+            // 從可用列表中移除，確保不重複
+            availableWords.splice(randomIndex, 1);
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            document.getElementById('timer').innerText = 
+                `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            
+            const percent = (timeLeft / totalTime) * 100;
+            document.getElementById('progressBar').style.width = percent + "%";
+            
+            if(percent < 20) {
+                document.getElementById('timer').style.color = "#ff0000";
+                document.getElementById('progressBar').style.backgroundColor = "#ff0000";
+            } else {
+                document.getElementById('timer').style.color = "#ff3333"; 
+                document.getElementById('progressBar').style.backgroundColor = "#00ff00";
+            }
+        }
+
+        function endCharades() {
+            clearInterval(charadesTimer);
+            document.getElementById('wordBox').innerHTML = "TIME EXPIRED";
+            document.getElementById('startCharadesBtn').style.display = "block";
+            document.getElementById('passBtn').style.display = "none"; 
+            document.getElementById('startCharadesBtn').innerText = "> SYSTEM REBOOT (再玩一次)";
+            document.getElementById('startCharadesBtn').onclick = startCharadesGame;
+        }
+
+        function resetCharades() {
+            clearInterval(charadesTimer);
+            showScreen('menu-screen');
+        }
+
+        // Init Wheel on Load
+        drawWheel();
+
+    </script>
+</body>
+</html>
